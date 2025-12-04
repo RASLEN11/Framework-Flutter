@@ -1,0 +1,8 @@
+// In the title Text widget, change:
+style: TextStyle(
+  color: Colors.white,
+  fontSize: 28,
+  fontWeight: FontWeight.bold,
+  // fontFamily: 'sans-serif', // Remove or comment this line
+  letterSpacing: 0.05,
+),

@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+import 'package:http/http.dart'
+    as http; // Import du package 'http' pour effectuer des requêtes web (API).
+import 'dart:convert'; // Import de la bibliothèque Dart pour décoder les données JSON.
+
+void main() {
+  runApp(const MeteoApp());
+}
+
+class MeteoApp extends StatelessWidget {
+  const MeteoApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Application Météo', // Titre de l'application
+      debugShowCheckedModeBanner:
+          false, // Supprime la bannière "debug" en haut à droite.
+      home:
+          const MeteoHomePage(), // Définit la page d'accueil : ici, MeteoHomePage.
+    );
+  }
+}
+
+class MeteoHomePage extends StatefulWidget {
+  // Widget avec état (car on mettra à jour les données météo dynamiquement).
+  const MeteoHomePage({super.key}); // Constructeur avec clé.
+
+  @override
+  State<MeteoHomePage> createState() => _MeteoHomePageState(); // Création de l'état associé au widget.
+}
+
+class _MeteoHomePageState extends State<MeteoHomePage> {
+  // Contrôleur pour récupérer le texte saisi dans le champ (nom de la ville).
+  final TextEditingController _controller = TextEditingController();
+  // Variable qui stockera les données météo (format JSON décodé).
+  Map<String, dynamic>? _meteoData;
+  // Indique si l'application est en train de charger les données.
+  bool _loading = false;
+
+  // Clé personnelle générée pour accéder à l'API météo.
+  final String _apiKey =
+      'c6f4312244fee0a56866d6cccfd0670e'; // Remplacez par votre clé API OpenWeatherMap
+
+  // Fonction asynchrone qui récupère la météo d'une ville donnée.
+  Future<void> _getMeteo(String city) async {
+    setState(
+      () => _loading = true,
+    ); // Active le mode "chargement" pour afficher un indicateur visuel.
+
+    final url = Uri.parse(
+      // Construit l'URL complète de la requête API avec la ville saisie.
+      'https://api.openweathermap.org/data/2.5/weather?q=$city&appid=$_apiKey&units=metric&lang=fr',
+    );
+
+    try {
+      // Bloc try pour capturer d'éventuelles erreurs réseau.
+      final response = await http.get(
+        url,
+      ); // Effectue la requête HTTP (attend la réponse du serveur).
+
+      if (response.statusCode == 200) {
+        // Si la réponse est OK (code 200 signifie succès) :
+        setState(() {
+          _meteoData = jsonDecode(
+            response.body,
+          ); // Convertit le JSON reçu en objet Map (clé/valeur).
+        });
+      } else {
+        // Si le serveur renvoie une erreur (ville inexistante, etc.) :
+        setState(() {
+          _meteoData = null; // Aucune donnée météo à afficher.
+        });
+        ScaffoldMessenger.of(
+              context,
+            ) // Affiche un message d'erreur en bas de l'écran.
+            .showSnackBar(const SnackBar(content: Text('Ville non trouvée')));
+      }
+    } catch (e) {
+      // Si une erreur survient pendant la connexion :
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Erreur de connexion')));
+    } finally {
+      // Bloc exécuté dans tous les cas (succès ou erreur).
+      setState(() => _loading = false); // Désactive le mode chargement.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Méthode qui construit l'interface utilisateur de la page.
+    return Scaffold(
+      // Scaffold : structure de base d'une page Flutter (AppBar + corps).
+      appBar: AppBar(
+        title: const Text('☁️ Météo du jour'),
+      ), // Barre d'en-tête avec le titre.
+      body: Padding(
+        // Ajoute une marge autour du contenu.
+        padding: const EdgeInsets.all(16.0), // Marge de 16 pixels tout autour.
+        child: Column(
+          // Organise les widgets verticalement.
+          children: [
+            // Zone de saisie pour entrer le nom de la ville.
+            TextField(
+              // Associe le contrôleur pour lire le texte.
+              controller: _controller,
+              decoration: const InputDecoration(
+                // Décoration du champ de saisie.
+                labelText:
+                    'Entrer le nom d\'une ville', // Texte d'aide affiché dans le champ.
+                border:
+                    OutlineInputBorder(), // Bordure visible autour du champ.
+              ),
+            ),
+            const SizedBox(
+              height: 10,
+            ), // Espace vertical entre le champ et le bouton de hauteur 10
+            // Bouton pour déclencher la recherche.
+            ElevatedButton(
+              onPressed: () {
+                // Action effectuée lors du clic :
+                // Appel de la fonction _getMeteo() avec le nom de la ville saisie.
+                _getMeteo(_controller.text);
+              },
+              child: const Text('Rechercher'), // Texte affiché sur le bouton.
+            ),
+            const SizedBox(height: 20), // Espace avant la zone d'affichage.
+
+            if (_loading) // Si le chargement est en cours :
+              const CircularProgressIndicator() // Affiche une animation circulaire de chargement.
+            else if (_meteoData !=
+                null) // Sinon, si des données météo sont disponibles :
+              Card(
+                // Carte pour encadrer les informations météo.
+                elevation: 5, // Ombre sous la carte pour un effet 3D.
+                child: Padding(
+                  // Espacement interne de la carte.
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    // Organisation verticale du contenu météo.
+                    children: [
+                      Text(
+                        // Affiche le nom de la ville.
+                        _meteoData!['name'], // Récupère la valeur de la clé "name" du JSON.
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 10), // Espace vertical.
+                      Text(
+                        // Affiche la température.
+                        '${_meteoData!['main']['temp']} °C', // Accès à la température dans le JSON.
+                        style: const TextStyle(fontSize: 40),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        // Description du temps (ex : "ciel dégagé").
+                        _meteoData!['weather'][0]['description'],
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Humidité : ${_meteoData!['main']['humidity']} %',
+                      ), // Affiche le pourcentage d'humidité.
+                      Text(
+                        'Vent : ${_meteoData!['wind']['speed']} m/s',
+                      ), // Affiche la vitesse du vent.
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
